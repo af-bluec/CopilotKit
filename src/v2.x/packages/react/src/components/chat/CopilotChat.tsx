@@ -9,7 +9,7 @@ import {
 } from "@/providers/CopilotChatConfigurationProvider";
 import { DEFAULT_AGENT_ID, randomUUID, TranscriptionErrorCode } from "@copilotkitnext/shared";
 import { Suggestion, CopilotKitCoreErrorCode } from "@copilotkitnext/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { merge } from "ts-deepmerge";
 import { useCopilotKit } from "@/providers/CopilotKitProvider";
 import { AbstractAgent, AGUIConnectNotImplementedError } from "@ag-ui/client";
@@ -59,13 +59,28 @@ export function CopilotChat({ agentId, threadId, labels, chatView, ...props }: C
     ...restProps
   } = props;
 
+  // Track if we've already connected to prevent duplicate connections
+  const hasConnectedRef = useRef(false);
+
+  // Reset the connection flag when the agent or thread changes
   useEffect(() => {
+    hasConnectedRef.current = false;
+  }, [resolvedAgentId, resolvedThreadId]);
+
+  useEffect(() => {
+    // Prevent duplicate connections for the same agent+thread combination
+    if (hasConnectedRef.current) {
+      return;
+    }
+
     const connect = async (agent: AbstractAgent) => {
       try {
         await copilotkit.connectAgent({ agent });
+        hasConnectedRef.current = true;
       } catch (error) {
         if (error instanceof AGUIConnectNotImplementedError) {
           // connect not implemented, ignore
+          hasConnectedRef.current = true;
         } else {
           throw error;
         }
